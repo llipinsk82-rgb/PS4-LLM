@@ -33,3 +33,9 @@ Pairing data must remain local and out of Git/logs. SentinelX executes as the Wi
 - Alternate FTP staging PASS: /data/pkg/BlackServ-Coder-MCP-Test-35b0d6e.pkg. FTP returned 226; SHA-256 read back from PS4 exactly matches the local artifact. No other files overwritten.
 - NEXT: via Chiaki/console GoldHEN Package Installer, select HDD source and install only BlackServ-Coder-MCP-Test-35b0d6e.pkg (not Install All). Confirm PSAI00003 exists alongside PSAI00001, then launch diagnostic and execute /mcp-test. Installation and live model/MCP acceptance remain unverified.
 - Do not rebuild, re-quantize, remove the working Garlic app, change firmware, expose services or grant production MCP credentials for this diagnostic.
+
+### Installation recovery and acceptance update
+
+- HDD install initially failed with CE-38603-0 (Cannot download). Owner retried after instructions to cancel/delete the conflicting failed download and reported successful installation. Exact internal BGFT cause not independently verified.
+- Independent FTP /user/app listing confirms PSAI00001, RPIN00001 and newly installed PSAI00003 on 2026-11-30. Installation PASS; original title preserved.
+- Owner launched diagnostic and reports model loading. Inference/tool test pending. Next: wait for readiness, run /mcp-test on console, verify exactly one mock tool invocation and mock-ps4 response in the diagnostic log. No production MCP connection or credentials.
