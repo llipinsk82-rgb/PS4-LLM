@@ -201,3 +201,4 @@ MCP service, owner pairing and authenticated tool loop remain unverified.
 - Owner installed and launched PSAI00004. Independent FTP /user/app confirms PSAI00001, PSAI00003, PSAI00004 and RPIN00001 present; separate installation PASS.
 - Fresh /data/ps4ai_log_mcp_tls.txt confirms firmware 10.01, non-Pro PS4, external QwopusFlash q4s path and GPU self-test OK at 2.018 s. Model readiness and TLS results not yet verified at this checkpoint.
 - Sentinel_BS connector read-only hosts_list returned 7/7 online. This verifies the existing ChatGPT connector, not connectivity from PS4.
+- Follow-up live FTP log confirms language model ready at 79.027 s, context 16384, GPU 4119/4512 MiB before voice setup. MODEL BOOT PASS. Voice/ASR unavailable; approximately 40 MiB system RAM free after startup. API off. TLS test requires explicit /mcp-tls-test in console UI; no TLS PASS claimed.
