@@ -22,3 +22,14 @@ After owner verification of the current PS4 Storage screen, pass --confirmed-fre
 Remote PKG Installer cannot control the PS4 interface. To view/control the screen, pair Chiaki-ng with PS4 via Settings > Remote Play Connection Settings > Add Device.
 Chiaki is installed on Dell at D:\BlackServ_Coder\tools\chiaki-ng\chiaki-ng-Win\chiaki.exe.
 Pairing data must remain local and out of Git/logs. SentinelX executes as the Windows service account (DELL$), not in the user's interactive desktop session, and by itself cannot view or control the Chiaki GUI.
+
+## 2026-11-30: physical PS4 MCP diagnostic installation handoff
+
+- Console 192.168.1.120; Dell 192.168.1.108; Remote PKG Installer NextGen 0.0.10.
+- Owner storage screenshot confirms 373.8 GB free; installer storage API is unreliable (0/0).
+- FTP /user/app lists PSAI00001 (existing Garlic) and RPIN00001; PSAI00003 is absent. Preserve PSAI00001 and external model weights.
+- Diagnostic build is from blackserv/sentinel-connector-spike at 35b0d6e6535b522aae884da60bf032f6b0b41877. Dell file build/mcp_experimental/IV0000-PSAI00003_00-PS4LOCALAICHAT03.pkg, 41156608 bytes, SHA-256 b73aa01d26b636251503c3b78b434b2f974f4949a084a2821a8b8053d6d662b8.
+- Remote HTTP install FAIL: POST /api/v2/install returned HTTP 500, job 1 failed before BGFT registration, 0 bytes transferred. Console logs: sceHttpSendRequest 0x80431068, unable to download pkg header from http://192.168.1.108:18080/garlic.pkg. Exact network-level cause remains unverified; no firewall changes made.
+- Alternate FTP staging PASS: /data/pkg/BlackServ-Coder-MCP-Test-35b0d6e.pkg. FTP returned 226; SHA-256 read back from PS4 exactly matches the local artifact. No other files overwritten.
+- NEXT: via Chiaki/console GoldHEN Package Installer, select HDD source and install only BlackServ-Coder-MCP-Test-35b0d6e.pkg (not Install All). Confirm PSAI00003 exists alongside PSAI00001, then launch diagnostic and execute /mcp-test. Installation and live model/MCP acceptance remain unverified.
+- Do not rebuild, re-quantize, remove the working Garlic app, change firmware, expose services or grant production MCP credentials for this diagnostic.
