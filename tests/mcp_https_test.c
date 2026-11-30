@@ -8,6 +8,8 @@
 static int tls_fail,redirect_stuck,send_fail,read_fail,status_code,sends,deletes,auth_seen,probe_mode;
 static size_t read_at;
 static const char* payload;
+/* Synthetic credential, never a provisioned token. */
+#define TEST_TOKEN "ps4_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ"
 static void reset(void) {
     tls_fail=redirect_stuck=send_fail=read_fail=sends=deletes=auth_seen=probe_mode=0;
     status_code=200;read_at=0;payload="{}";
@@ -26,14 +28,14 @@ int32_t sceHttpSetConnectTimeOut(int32_t id,uint32_t n){return sceHttpSetResolve
 int32_t sceHttpSetSendTimeOut(int32_t id,uint32_t n){return sceHttpSetResolveTimeOut(id,n);}
 int32_t sceHttpSetRecvTimeOut(int32_t id,uint32_t n){return sceHttpSetResolveTimeOut(id,n);}
 int32_t sceHttpCreateConnection(int32_t id,const char* host,const char* scheme,uint16_t port,int32_t keep){
-    assert(id==10&&!strcmp(host,"test.example")&&!strcmp(scheme,"https")&&port==443&&!keep);return 11;
+    assert(id==10&&!strcmp(host,probe_mode?"test.example":"mcp.blackserv.eu")&&!strcmp(scheme,"https")&&port==443&&!keep);return 11;
 }
 int32_t sceHttpCreateRequest(int32_t id,int32_t method,const char* path,uint64_t len){
-    assert(id==11&&method==1&&!strcmp(path,"/mcp")&&(probe_mode?len>2:len==2));return 12;
+    assert(id==11&&method==1&&!strcmp(path,probe_mode?"/mcp":"/ps4/mcp")&&(probe_mode?len>2:len==2));return 12;
 }
 int32_t sceHttpAddRequestHeader(int32_t id,const char* name,const char* value,int32_t mode) {
     assert(id==12&&name&&value&&!mode);
-    if(!strcmp(name,"Authorization")){assert(!strcmp(value,"Bearer test-token"));auth_seen++;}
+    if(!strcmp(name,"Authorization")){assert(!strcmp(value,"Bearer " TEST_TOKEN));auth_seen++;}
     return 0;
 }
 int32_t sceHttpSendRequest(int32_t id,const void* body,size_t len){
@@ -53,14 +55,27 @@ int32_t sceHttpDeleteRequest(int32_t id){assert(id==12);deletes++;return 0;}
 int32_t sceHttpDeleteConnection(int32_t id){assert(id==11);deletes++;return 0;}
 int32_t sceHttpDeleteTemplate(int32_t id){assert(id==10);deletes++;return 0;}
 int main(void){
-    McpHttps cfg={1,"test.example","test-token"};
+    McpHttps cfg={1,"mcp.blackserv.eu",TEST_TOKEN};
     char output[8];size_t n;int status;
     assert(mcp_https_config_valid(&cfg));
     const char* invalid[]={"http://test.example","test.example:443","test.example/mcp","test.example@evil.com","test..example","-test.example","test-.example","127.0.0.1","test.example\n"};
     for(size_t i=0;i<sizeof(invalid)/sizeof(*invalid);i++){
         cfg.host=invalid[i];assert(!mcp_https_config_valid(&cfg));
     }
-    cfg.host="test.example";cfg.bearer="token\r\nX-Fake: 1";assert(!mcp_https_config_valid(&cfg));cfg.bearer="test-token";
+    cfg.host="mcp.blackserv.eu";
+    cfg.bearer="token\r\nX-Fake: 1";assert(!mcp_https_config_valid(&cfg));
+    cfg.bearer=TEST_TOKEN;
+    cfg.host="test.example";
+    reset();assert(mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));
+    assert(!sends&&!auth_seen&&!n&&!status);
+    cfg.host="mcp.blackserv.eu";
+    cfg.bearer="ordinary-oauth-token";
+    reset();assert(mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));
+    assert(!sends&&!auth_seen);
+    cfg.bearer=NULL;
+    reset();assert(mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));
+    assert(!sends&&!auth_seen);
+    cfg.bearer=TEST_TOKEN;
     reset();assert(!mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));assert(n==2&&status==200&&auth_seen==1&&sends==1&&deletes==3);
     reset();tls_fail=1;assert(mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));assert(!sends&&deletes==1&&!n&&!status);
     reset();redirect_stuck=1;assert(mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));assert(!sends&&deletes==1);
@@ -73,7 +88,7 @@ int main(void){
     reset();status_code=202;assert(mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));assert(!n&&!status&&deletes==3);
     McpHttpsTrace tr;
     reset();assert(mcp_https_probe(&cfg,&tr));assert(!sends&&!tr.send_attempted);
-    cfg.bearer=NULL;
+    cfg.bearer=NULL;cfg.host="test.example";
     reset();probe_mode=1;status_code=401;assert(mcp_https_probe(&cfg,&tr));
     assert(tr.http_status==401&&tr.send_attempted&&!tr.send_rc&&!auth_seen&&deletes==3);
     reset();probe_mode=1;send_fail=1;assert(mcp_https_probe(&cfg,&tr));

@@ -50,12 +50,14 @@ int mcp_https_config_valid(const McpHttps* cfg) {
     }
     if (!dots || !alpha || cfg->host[n-1] == '-') return 0;
     if (cfg->bearer) {
+        /* Never send a scoped credential to a caller-selected host. */
+        if (strcmp(cfg->host, "mcp.blackserv.eu")) return 0;
         n = strnlen(cfg->bearer, 4097);
-        if (!n || n > 4096) return 0;
-        for (size_t i = 0; i < n; i++) {
+        if (n != 47 || memcmp(cfg->bearer, "ps4_", 4)) return 0;
+        for (size_t i = 4; i < n; i++) {
             unsigned char c = cfg->bearer[i];
             if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                  (c >= '0' && c <= '9') || strchr("-._~+/=", c))) return 0;
+                  (c >= '0' && c <= '9') || c == '-' || c == '_')) return 0;
         }
     }
     return 1;
@@ -108,7 +110,10 @@ static int post_impl(void* opaque, const char* body, size_t len,
     CHECK_STAGE("recv_timeout", sceHttpSetRecvTimeOut(tmpl, IO_TIMEOUT_US));
     CHECK_STAGE("create_connection", conn = sceHttpCreateConnection(tmpl, cfg->host, "https", 443, 0));
     CHECK_STAGE("deadline_connection", within(&start) ? 0 : -1);
-    CHECK_STAGE("create_request", req = sceHttpCreateRequest(conn, ORBIS_METHOD_POST, "/mcp", len));
+    /* The credential-free certificate probe retains its original path.
+     * Authenticated traffic never reaches the admin MCP route. */
+    CHECK_STAGE("create_request", req = sceHttpCreateRequest(conn, ORBIS_METHOD_POST,
+                    cfg->bearer ? "/ps4/mcp" : "/mcp", len));
     CHECK_STAGE("header_content_type", sceHttpAddRequestHeader(req, "Content-Type", "application/json", 0));
     CHECK_STAGE("header_accept", sceHttpAddRequestHeader(req, "Accept", "application/json, text/event-stream", 0));
     CHECK_STAGE("header_protocol", sceHttpAddRequestHeader(req, "MCP-Protocol-Version", MCP_WIRE_PROTOCOL, 0));
@@ -159,6 +164,12 @@ done:
 
 int mcp_https_post(void* opaque, const char* body, size_t len,
                    char* response, size_t cap, size_t* out_len, int* status) {
+    const McpHttps* cfg = opaque;
+    if (!cfg || !cfg->bearer) {
+        if (out_len) *out_len = 0;
+        if (status) *status = 0;
+        return -1;
+    }
     return post_impl(opaque, body, len, response, cap, out_len, status, NULL);
 }
 
