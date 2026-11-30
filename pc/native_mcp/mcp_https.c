@@ -16,13 +16,16 @@
 #define sceHttpSetAutoRedirect oo_incomplete_redirect
 #define sceHttpSetRecvTimeOut oo_incomplete_recv
 #define sceHttpSetResolveRetry oo_incomplete_retry
+#define sceHttpsGetSslError oo_incomplete_ssl_error
 #include <orbis/Http.h>
 #undef sceHttpSetAutoRedirect
 #undef sceHttpSetRecvTimeOut
 #undef sceHttpSetResolveRetry
+#undef sceHttpsGetSslError
 extern int32_t sceHttpSetAutoRedirect(int32_t, int32_t);
 extern int32_t sceHttpSetRecvTimeOut(int32_t, uint32_t);
 extern int32_t sceHttpSetResolveRetry(int32_t, int32_t);
+extern int32_t sceHttpsGetSslError(int32_t, int32_t*, uint32_t*);
 
 #define TLS_REQUIRED (0x01u|0x04u|0x08u|0x10u|0x20u|0x80u)
 #define IO_TIMEOUT_US 3000000u
@@ -68,8 +71,9 @@ static void wipe(char* p, size_t n) {
     while (n--) *v++ = 0;
 }
 
-int mcp_https_post(void* opaque, const char* body, size_t len,
-                   char* response, size_t cap, size_t* out_len, int* status) {
+static int post_impl(void* opaque, const char* body, size_t len,
+                     char* response, size_t cap, size_t* out_len, int* status,
+                     McpHttpsTrace* trace) {
     const McpHttps* cfg = opaque;
     if (!out_len || !status) return -1;
     *out_len = 0; *status = 0;
@@ -104,8 +108,22 @@ int mcp_https_post(void* opaque, const char* body, size_t len,
         if (k < 0 || (size_t)k >= sizeof(auth) ||
             sceHttpAddRequestHeader(req, "Authorization", auth, 0) < 0) goto done;
     }
-    if (!within(&start) || sceHttpSendRequest(req, body, len) < 0 ||
-        sceHttpGetStatusCode(req, &code) < 0 || !within(&start)) goto done;
+    if (!within(&start)) goto done;
+    int32_t send_rc = sceHttpSendRequest(req, body, len);
+    if (trace) {
+        trace->send_attempted = 1;
+        trace->send_rc = send_rc;
+        if (send_rc < 0) {
+            int32_t ssl_error = 0;
+            uint32_t detail = 0;
+            trace->ssl_query_rc = sceHttpsGetSslError(req, &ssl_error, &detail);
+            trace->ssl_error = ssl_error;
+            trace->ssl_detail = detail;
+        }
+    }
+    if (send_rc < 0 || sceHttpGetStatusCode(req, &code) < 0 ||
+        !within(&start)) goto done;
+    if (trace) trace->http_status = code;
     /* No redirects, auth challenges, or other statuses are followed. */
     if (code != 200 && code != 202) goto done;
     for (;;) {
@@ -125,4 +143,23 @@ done:
     if (tmpl >= 0) sceHttpDeleteTemplate(tmpl);
     wipe(auth, sizeof(auth));
     return rc;
+}
+
+int mcp_https_post(void* opaque, const char* body, size_t len,
+                   char* response, size_t cap, size_t* out_len, int* status) {
+    return post_impl(opaque, body, len, response, cap, out_len, status, NULL);
+}
+
+int mcp_https_probe(const McpHttps* cfg, McpHttpsTrace* trace) {
+    if (!trace) return -1;
+    memset(trace, 0, sizeof(*trace));
+    trace->ssl_query_rc = -1;
+    if (!cfg || cfg->bearer) return -1;
+    /* Read-only ping, no authentication, no model data. */
+    static const char body[] = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
+    char response[1024];
+    size_t n = 0;
+    int status = 0;
+    return post_impl((void*)cfg, body, sizeof(body)-1, response,
+                     sizeof(response), &n, &status, trace);
 }

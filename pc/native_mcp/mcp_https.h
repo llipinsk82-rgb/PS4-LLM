@@ -6,6 +6,16 @@ typedef struct {
     const char* host;    /* owner-configured DNS name, port 443, /mcp only */
     const char* bearer;  /* optional caller-owned short-lived credential */
 } McpHttps;
+/* Credential-free diagnostic trace; no response bodies or secrets. */
+typedef struct {
+    int send_attempted;
+    int send_rc;
+    int http_status;
+    int ssl_query_rc;
+    int ssl_error;
+    unsigned int ssl_detail;
+} McpHttpsTrace;
+int mcp_https_probe(const McpHttps* cfg, McpHttpsTrace* trace);
 int mcp_https_config_valid(const McpHttps* cfg);
 int mcp_https_post(void* opaque, const char* request, size_t request_len,
                    char* response, size_t response_capacity,

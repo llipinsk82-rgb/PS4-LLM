@@ -5,11 +5,11 @@
 #include <string.h>
 #undef NDEBUG
 #include <assert.h>
-static int tls_fail,redirect_stuck,send_fail,read_fail,status_code,sends,deletes,auth_seen;
+static int tls_fail,redirect_stuck,send_fail,read_fail,status_code,sends,deletes,auth_seen,probe_mode;
 static size_t read_at;
 static const char* payload;
 static void reset(void) {
-    tls_fail=redirect_stuck=send_fail=read_fail=sends=deletes=auth_seen=0;
+    tls_fail=redirect_stuck=send_fail=read_fail=sends=deletes=auth_seen=probe_mode=0;
     status_code=200;read_at=0;payload="{}";
 }
 int32_t sceHttpCreateTemplate(int32_t id,const char* ua,int32_t version,int32_t proxy) {
@@ -29,7 +29,7 @@ int32_t sceHttpCreateConnection(int32_t id,const char* host,const char* scheme,u
     assert(id==10&&!strcmp(host,"test.example")&&!strcmp(scheme,"https")&&port==443&&!keep);return 11;
 }
 int32_t sceHttpCreateRequest(int32_t id,int32_t method,const char* path,uint64_t len){
-    assert(id==11&&method==1&&!strcmp(path,"/mcp")&&len==2);return 12;
+    assert(id==11&&method==1&&!strcmp(path,"/mcp")&&(probe_mode?len>2:len==2));return 12;
 }
 int32_t sceHttpAddRequestHeader(int32_t id,const char* name,const char* value,int32_t mode) {
     assert(id==12&&name&&value&&!mode);
@@ -37,7 +37,11 @@ int32_t sceHttpAddRequestHeader(int32_t id,const char* name,const char* value,in
     return 0;
 }
 int32_t sceHttpSendRequest(int32_t id,const void* body,size_t len){
-    assert(id==12&&len==2&&!memcmp(body,"{}",2));sends++;return send_fail?-1:0;
+    assert(id==12&&(probe_mode?(len>2&&strstr(body,"ping")!=NULL):(len==2&&!memcmp(body,"{}",2))));
+    sends++;return send_fail?(int32_t)0x80431075u:0;
+}
+int32_t sceHttpsGetSslError(int32_t id,int32_t* err,uint32_t* detail){
+    assert(id==12);*err=(int32_t)0x80435060u;*detail=4;return 0;
 }
 int32_t sceHttpGetStatusCode(int32_t id,int32_t* status){assert(id==12);*status=status_code;return 0;}
 int32_t sceHttpReadData(int32_t id,void* dest,uint32_t cap){
@@ -67,5 +71,15 @@ int main(void){
     reset();payload="12345678";assert(!mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));assert(n==8&&deletes==3);
     reset();status_code=202;payload="";assert(!mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));assert(!n&&status==202&&deletes==3);
     reset();status_code=202;assert(mcp_https_post(&cfg,"{}",2,output,sizeof(output),&n,&status));assert(!n&&!status&&deletes==3);
+    McpHttpsTrace tr;
+    reset();assert(mcp_https_probe(&cfg,&tr));assert(!sends&&!tr.send_attempted);
+    cfg.bearer=NULL;
+    reset();probe_mode=1;status_code=401;assert(mcp_https_probe(&cfg,&tr));
+    assert(tr.http_status==401&&tr.send_attempted&&!tr.send_rc&&!auth_seen&&deletes==3);
+    reset();probe_mode=1;send_fail=1;assert(mcp_https_probe(&cfg,&tr));
+    assert(tr.send_attempted&&tr.send_rc<0&&!tr.http_status&&tr.ssl_query_rc==0&&
+           (uint32_t)tr.ssl_error==0x80435060u&&tr.ssl_detail==4&&!auth_seen&&deletes==3);
+    reset();probe_mode=1;tls_fail=1;assert(mcp_https_probe(&cfg,&tr));
+    assert(!tr.send_attempted&&!tr.http_status&&tr.ssl_query_rc==-1&&!sends&&deletes==1);
     puts("MCP HTTPS policy and cleanup: PASS (mock SceHttp only)");return 0;
 }

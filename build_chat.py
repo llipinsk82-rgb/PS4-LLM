@@ -18,12 +18,18 @@ import sys
 import build as b
 
 ROOT = b.ROOT
-MCP_EXPERIMENTAL = "--mcp-experimental" in sys.argv
+TLS_PROBE = "--mcp-tls-probe" in sys.argv
+MCP_EXPERIMENTAL = "--mcp-experimental" in sys.argv or TLS_PROBE
+if TLS_PROBE and "--mcp-experimental" in sys.argv:
+    sys.exit("Choose exactly one experimental target.")
 if MCP_EXPERIMENTAL and any(x in sys.argv for x in ("--4b", "--full", "--upload")):
     sys.exit("Experimental MCP build is 9B, external weights, local package only.")
-OUT = ROOT / "build" / ("mcp_experimental" if MCP_EXPERIMENTAL else "chat")
+OUT = ROOT / "build" / ("mcp_tls_probe" if TLS_PROBE else "mcp_experimental" if MCP_EXPERIMENTAL else "chat")
 PKGDIR = OUT / "pkg"
-if MCP_EXPERIMENTAL:
+if TLS_PROBE:
+    TITLE, VERSION, TITLE_ID, SUFFIX = "BlackServ Coder TLS Test", "1.20", "PSAI00004", "04"
+    REMOTE = None
+elif MCP_EXPERIMENTAL:
     TITLE, VERSION, TITLE_ID, SUFFIX = "BlackServ Coder MCP Test", "1.20", "PSAI00003", "03"
     REMOTE = None
 elif "--4b" in sys.argv:
@@ -60,6 +66,8 @@ def compile_all():
         model = ["-DGARLIC_4B"] if "--4b" in sys.argv else []
         if MCP_EXPERIMENTAL:
             model += ["-DGARLIC_MCP_EXPERIMENTAL", f"-I{ROOT / 'chat'}", f"-I{ROOT / 'pc' / 'native_mcp'}"]
+        if TLS_PROBE:
+            model += ["-DGARLIC_MCP_TLS_PROBE"]
         jobs.append((src, objdir / (src.stem + ".o"), [*b.CFLAGS, *MP_FLAGS[:2], *model], True))
     for src in MP_SOURCES:
         obj = objdir / ("mp_" + src.parent.name + "_" + src.stem + ".o")

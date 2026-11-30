@@ -396,6 +396,11 @@ static int api_setup(void) {
     return 0;
 }
 
+#ifdef GARLIC_MCP_TLS_PROBE
+/* Initialize shared network state without enabling the inbound API. */
+int api_prepare_network(void) { return api_setup(); }
+#endif
+
 // A socket listening on API_PORT, on any of the console's addresses; -1 if it cannot (logged).
 static OrbisNetId api_listen(void) {
     OrbisNetId s = sceNetSocket("garlic_api", ORBIS_NET_AF_INET, ORBIS_NET_SOCK_STREAM, API_IPPROTO_TCP);

@@ -75,3 +75,71 @@ static void mcp_console_test(void) {
     mcp_client_reset(&client);
     pos=0;need_close=0;hist_n=hist_done=0;api_snap_n=0;
 }
+
+#ifdef GARLIC_MCP_TLS_PROBE
+#include <orbis/Net.h>
+#include <orbis/Http.h>
+#define sceSslTerm oo_incomplete_ssl_term
+#include <orbis/Ssl.h>
+#undef sceSslTerm
+extern int32_t sceSslTerm(int32_t);
+#include "mcp_https.h"
+
+/* No credentials. Only the probe-owned pools are destroyed.
+ * Network initialization is shared with the inbound API.
+ * A generic timeout must not count as certificate rejection. */
+static void mcp_console_tls_test(void) {
+    int pool=-1, ssl=-1, http=-1, rc=-1, passes=0;
+    int cleanup_ok=1;
+    if (api_prepare_network()<0) { say("mcp tls: net init FAIL"); goto done; }
+    rc=sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_SSL);
+    if (rc<0) { say("mcp tls: ssl module 0x%08X",(unsigned)rc); goto done; }
+    rc=sceSysmoduleLoadModuleInternal(ORBIS_SYSMODULE_INTERNAL_HTTP);
+    if (rc<0) { say("mcp tls: http module 0x%08X",(unsigned)rc); goto done; }
+    pool=sceNetPoolCreate("mcp_tls_test",16*1024,0);
+    if(pool<0){say("mcp tls: net pool 0x%08X",(unsigned)pool);goto done;}
+    ssl=sceSslInit(512*1024);
+    if(ssl<0){say("mcp tls: ssl init 0x%08X",(unsigned)ssl);goto done;}
+    http=sceHttpInit(pool,ssl,1024*1024);
+    if(http<0){say("mcp tls: http init 0x%08X",(unsigned)http);goto done;}
+    static const struct { const char* host; unsigned int expected_detail; int auth_gate; } cases[]={
+        {"badssl.com",0,0},
+        {"mcp.blackserv.eu",0,1},
+        {"wrong.host.badssl.com",0x04,0},
+        {"expired.badssl.com",0x08,0},
+        {"self-signed.badssl.com",0x20,0},
+    };
+    for(size_t i=0;i<sizeof(cases)/sizeof(cases[0]);i++){
+        if(mcp_console_cancel(NULL)){say("mcp tls: cancelled");break;}
+        McpHttps cfg={http,cases[i].host,NULL};
+        McpHttpsTrace t;
+        int ret=mcp_https_probe(&cfg,&t);
+        int ok=0;
+        if(cases[i].expected_detail){
+            ok=t.send_attempted && t.send_rc<0 && !t.http_status &&
+                ((unsigned)t.ssl_error==0x80435060u || (unsigned)t.send_rc==0x80435060u) &&
+                t.ssl_query_rc>=0 && (t.ssl_detail&cases[i].expected_detail)!=0;
+        }else if(cases[i].auth_gate){
+            ok=t.send_attempted && t.send_rc>=0 &&
+                (t.http_status==401||t.http_status==403||t.http_status==302);
+        }else{
+            ok=t.send_attempted && t.send_rc>=0 && t.http_status>=100 && t.http_status<=599;
+        }
+        passes+=ok;
+        say("mcp tls %s %s; rc=%d send=%d/0x%08X http=%d ssl_query=%d ssl_error=0x%08X detail=0x%08X",
+            cases[i].host,ok?"PASS":"FAIL/UNVERIFIED",ret,t.send_attempted,(unsigned)t.send_rc,
+            t.http_status,t.ssl_query_rc,(unsigned)t.ssl_error,t.ssl_detail);
+    }
+done:
+    if(http>=0 && sceHttpTerm(http)<0) cleanup_ok=0;
+    if(ssl>=0 && sceSslTerm(ssl)<0) cleanup_ok=0;
+    if(pool>=0) sceNetPoolDestroy(pool);
+    int ok=passes==5 && cleanup_ok;
+    say("mcp tls diagnostic %s; cases=%d/5 cleanup=%d",ok?"PASS":"FAIL/UNVERIFIED",passes,cleanup_ok);
+    msgs_clear();
+    Msg* note=msg_new(MSG_NOTE);
+    const char* label=ok?"TLS diagnostic PASS (no credentials)":"TLS diagnostic FAIL/UNVERIFIED; inspect log";
+    msg_append(note,label,strlen(label));
+    pos=0;need_close=0;hist_n=hist_done=0;api_snap_n=0;
+}
+#endif
