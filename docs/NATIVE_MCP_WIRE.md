@@ -210,3 +210,11 @@ MCP service, owner pairing and authenticated tool loop remain unverified.
 - New separate diagnostic title PSAI00005 BlackServ Coder TLS Trace, separate log/key/API-toggle paths. Build artifact build/mcp_tls_trace/IV0000-PSAI00005_00-PS4LOCALAICHAT05.pkg 41156608 bytes SHA-256 3795a032ec55ff24cd9ef9f28cb234c1adf5defaf8fbbdefa100b620370a018c. Preserve all existing titles and previous packages.
 - Next: FTP-stage and verify this artifact; install only PSAI00005, launch, then run /mcp-tls-test. Read /data/ps4ai_log_mcp_tls_trace.txt. Root cause and real TLS remain UNVERIFIED until hardware returns stage/SDK error. Do not give PS4 production credentials.
 - FTP_STAGE_PASS: /data/pkg/BlackServ-Coder-TLS-Trace-5b08ec8.pkg, SHA-256 read back from PS4 3795a032ec55ff24cd9ef9f28cb234c1adf5defaf8fbbdefa100b620370a018c. All three prior titles preserved; PSAI00005 absent before staging. BLOCKED on installation and explicit console test.
+
+### Physical PS4 TLS Trace result and DNS retry fix
+
+- PSAI00005 installed, model ready at 79.227 s. Native test all 5 cases FAIL before send, identical stage=resolve_retry, stage_rc=0x804311FE, cleanup=1. TLS flags and redirect configuration accepted. Error code is SCE_HTTP_ERROR_INVALID_VALUE (PS4 Developer Wiki NW table and shadPS4 http_error.h); physical 10.01 rejects retry=0, despite emulator implementation permitting zero.
+- Minimal correction: request one DNS retry rather than zero; keep 3 s IO timeouts, existing deadline, certificate policy and no redirect/replay. Acceptance of value 1 remains a hardware test, not yet proven.
+- Host mock now asserts retry=1. HTTPS mock, wire 30/30, client 22/22, agent 5/5, API 329/329 PASS. Full PS4 compilation and packaging PASS.
+- Separate diagnostic title PSAI00006 BlackServ Coder TLS Retry automatically runs the credential-free TLS test after model initialization, with manual rerun still available. No inbound API automatically enabled by this change; previous titles remain untouched. New artifact build/mcp_tls_retry/IV0000-PSAI00006_00-PS4LOCALAICHAT06.pkg, 41156608 bytes, SHA-256 36c754d28ae07984aea92e418f32847796323d927274cbefd14974d7c62df742.
+- Next: stage verified FTP, install and launch only PSAI00006; read /data/ps4ai_log_mcp_tls_retry.txt after startup. Physical TLS and scoped real MCP authentication remain unverified. No production credentials or changes.

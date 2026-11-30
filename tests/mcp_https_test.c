@@ -20,7 +20,7 @@ int32_t sceHttpsEnableOption(int32_t id,uint32_t flags) {
 }
 int32_t sceHttpSetAutoRedirect(int32_t id,int32_t enable){assert(id==10&&!enable);return 0;}
 int32_t sceHttpGetAutoRedirect(int32_t id,int32_t* enable){assert(id==10);*enable=redirect_stuck;return 0;}
-int32_t sceHttpSetResolveRetry(int32_t id,int32_t retry){assert(id==10&&!retry);return 0;}
+int32_t sceHttpSetResolveRetry(int32_t id,int32_t retry){assert(id==10&&retry==1);return 0;}
 int32_t sceHttpSetResolveTimeOut(int32_t id,uint32_t n){assert(id==10&&n==3000000);return 0;}
 int32_t sceHttpSetConnectTimeOut(int32_t id,uint32_t n){return sceHttpSetResolveTimeOut(id,n);}
 int32_t sceHttpSetSendTimeOut(int32_t id,uint32_t n){return sceHttpSetResolveTimeOut(id,n);}

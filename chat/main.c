@@ -42,7 +42,7 @@
 #define MAX_REPLY 3000
 // One log per app (so that opening the other app does not lose this one's log), and the one before it
 #if defined(GARLIC_MCP_TLS_PROBE)
-#define LOG_NAME "/data/ps4ai_log_mcp_tls_trace"
+#define LOG_NAME "/data/ps4ai_log_mcp_tls_retry"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
 #define LOG_NAME "/data/ps4ai_log_mcp_test"
 #elif defined(GARLIC_4B)
@@ -54,8 +54,8 @@
 #define LOG_PREV LOG_NAME "_prev.txt"
 #define VOICE_FILE "/data/voz.wav"   // used instead of the microphone when there is none (testing)
 #if defined(GARLIC_MCP_TLS_PROBE)
-#define KEYS_FILE "/data/garlic_mcp_tls_trace_keys.txt"
-#define KEYS_DONE_FILE "/data/garlic_mcp_tls_trace_keys.done.txt"
+#define KEYS_FILE "/data/garlic_mcp_tls_retry_keys.txt"
+#define KEYS_DONE_FILE "/data/garlic_mcp_tls_retry_keys.done.txt"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
 #define KEYS_FILE "/data/garlic_mcp_keys.txt"
 #define KEYS_DONE_FILE "/data/garlic_mcp_keys.done.txt"
@@ -1814,7 +1814,7 @@ static void boot_report(void) {
 // the speed and Circle stops the reply, as in the chat; with the stick pushed (scrolling) L3 does nothing.
 
 #if defined(GARLIC_MCP_TLS_PROBE)
-#define API_FILE "/data/garlic_mcp_tls_trace_api.txt"
+#define API_FILE "/data/garlic_mcp_tls_retry_api.txt"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
 #define API_FILE "/data/garlic_mcp_api.txt"
 #else
@@ -1975,6 +1975,13 @@ int main(void) {
     api_set_model(MODEL_NAME);
     api_set_context((int)eng.max_seq);
     api_config();   // the OpenAI-compatible API (api.h), if it was left on; its jobs run in the loop below
+#ifdef GARLIC_MCP_TLS_PROBE
+    /* Dedicated diagnostic title: automatically run the same credential-free
+     * test after model startup; no manual text input needed. */
+    api_console_busy(1);
+    mcp_console_tls_test();
+    api_console_busy(0);
+#endif
 
     uint32_t prev = 0;
     int scroll_held = 0;

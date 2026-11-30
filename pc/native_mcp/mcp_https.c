@@ -99,7 +99,9 @@ static int post_impl(void* opaque, const char* body, size_t len,
     CHECK_STAGE("redirect_disable", sceHttpSetAutoRedirect(tmpl, 0));
     CHECK_STAGE("redirect_readback", sceHttpGetAutoRedirect(tmpl, &redirect));
     CHECK_STAGE("redirect_verify", redirect == 0 ? 0 : -1);
-    CHECK_STAGE("resolve_retry", sceHttpSetResolveRetry(tmpl, 0));
+    /* Physical PS4 FW 10.01 rejects zero with 0x804311FE.
+     * Use one bounded DNS retry; no request/redirect replay. */
+    CHECK_STAGE("resolve_retry", sceHttpSetResolveRetry(tmpl, 1));
     CHECK_STAGE("resolve_timeout", sceHttpSetResolveTimeOut(tmpl, IO_TIMEOUT_US));
     CHECK_STAGE("connect_timeout", sceHttpSetConnectTimeOut(tmpl, IO_TIMEOUT_US));
     CHECK_STAGE("send_timeout", sceHttpSetSendTimeOut(tmpl, IO_TIMEOUT_US));
