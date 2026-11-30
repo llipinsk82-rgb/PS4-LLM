@@ -18,15 +18,21 @@ import sys
 import build as b
 
 ROOT = b.ROOT
+ORNITH_BENCH = "--ornith-bench" in sys.argv
 TLS_PROBE = "--mcp-tls-probe" in sys.argv
 MCP_EXPERIMENTAL = "--mcp-experimental" in sys.argv or TLS_PROBE
 if TLS_PROBE and "--mcp-experimental" in sys.argv:
     sys.exit("Choose exactly one experimental target.")
 if MCP_EXPERIMENTAL and any(x in sys.argv for x in ("--4b", "--full", "--upload")):
     sys.exit("Experimental MCP build is 9B, external weights, local package only.")
-OUT = ROOT / "build" / ("mcp_tls_retry" if TLS_PROBE else "mcp_experimental" if MCP_EXPERIMENTAL else "chat")
+if ORNITH_BENCH and (MCP_EXPERIMENTAL or any(x in sys.argv for x in ("--4b", "--full", "--upload"))):
+    sys.exit("Ornith benchmark requires external 9B weights, local build only.")
+OUT = ROOT / "build" / ("ornith_bench" if ORNITH_BENCH else "mcp_tls_retry" if TLS_PROBE else "mcp_experimental" if MCP_EXPERIMENTAL else "chat")
 PKGDIR = OUT / "pkg"
-if TLS_PROBE:
+if ORNITH_BENCH:
+    TITLE, VERSION, TITLE_ID, SUFFIX = "BlackServ Ornith Benchmark", "1.20", "BSAI00008", "08"
+    REMOTE = None
+elif TLS_PROBE:
     TITLE, VERSION, TITLE_ID, SUFFIX = "BlackServ Coder TLS Retry", "1.20", "PSAI00006", "06"
     REMOTE = None
 elif MCP_EXPERIMENTAL:
@@ -64,6 +70,8 @@ def compile_all():
     jobs = []
     for src in SOURCES:
         model = ["-DGARLIC_4B"] if "--4b" in sys.argv else []
+        if ORNITH_BENCH:
+            model += ["-DGARLIC_ORNITH_BENCH"]
         if MCP_EXPERIMENTAL:
             model += ["-DGARLIC_MCP_EXPERIMENTAL", f"-I{ROOT / 'chat'}", f"-I{ROOT / 'pc' / 'native_mcp'}"]
         if TLS_PROBE:
@@ -115,6 +123,9 @@ def main():
     # the 9B: kernels.bin (chat_lab.cl), model.idx, mtp.idx; the 4B: model.idx (its kernels.bin is chat/assets')
     for f in (ROOT / "chat" / ("assets_4b" if "--4b" in sys.argv else "assets_9b")).iterdir():
         shutil.copy(f, PKGDIR / "assets" / f.name)
+    if ORNITH_BENCH:
+        for name in ("model.idx", "mtp.idx"):
+            shutil.copy(ROOT / "chat" / "assets_ornith" / name, PKGDIR / "assets" / name)
     if FULL:
         (PKGDIR / "models").mkdir()
         for name in FULL_MODELS:   # hard links: no second copy on the disk

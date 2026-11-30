@@ -38,10 +38,16 @@
 #define IM_END eng.im_end
 #define THINK 248068u           // Qwen3.5 <think> and </think>: an empty block = answer without thinking
 #define THINK_END 248069u
+#if defined(GARLIC_ORNITH_BENCH)
+#define MODEL_NAME "Ornith-1.5-9B"
+#else
 #define MODEL_NAME (eng.qwen35 ? (eng.hidden >= 4096 ? "Qwen3.5-9B" : "Qwen3.5-4B") : "Qwen3-4B")
+#endif
 #define MAX_REPLY 3000
 // One log per app (so that opening the other app does not lose this one's log), and the one before it
-#if defined(GARLIC_MCP_TLS_PROBE)
+#if defined(GARLIC_ORNITH_BENCH)
+#define LOG_NAME "/data/ps4ai_log_ornith_bench"
+#elif defined(GARLIC_MCP_TLS_PROBE)
 #define LOG_NAME "/data/ps4ai_log_mcp_tls_retry"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
 #define LOG_NAME "/data/ps4ai_log_mcp_test"
@@ -53,7 +59,10 @@
 #define LOG_FILE LOG_NAME ".txt"
 #define LOG_PREV LOG_NAME "_prev.txt"
 #define VOICE_FILE "/data/voz.wav"   // used instead of the microphone when there is none (testing)
-#if defined(GARLIC_MCP_TLS_PROBE)
+#if defined(GARLIC_ORNITH_BENCH)
+#define KEYS_FILE "/data/garlic_ornith_bench_keys.txt"
+#define KEYS_DONE_FILE "/data/garlic_ornith_bench_keys.done.txt"
+#elif defined(GARLIC_MCP_TLS_PROBE)
 #define KEYS_FILE "/data/garlic_mcp_tls_retry_keys.txt"
 #define KEYS_DONE_FILE "/data/garlic_mcp_tls_retry_keys.done.txt"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
@@ -1813,7 +1822,9 @@ static void boot_report(void) {
 // shows where it listens. While the model answers a request the conversation gives way to a note, the header shows
 // the speed and Circle stops the reply, as in the chat; with the stick pushed (scrolling) L3 does nothing.
 
-#if defined(GARLIC_MCP_TLS_PROBE)
+#if defined(GARLIC_ORNITH_BENCH)
+#define API_FILE "/data/garlic_ornith_bench_api.txt"
+#elif defined(GARLIC_MCP_TLS_PROBE)
 #define API_FILE "/data/garlic_mcp_tls_retry_api.txt"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
 #define API_FILE "/data/garlic_mcp_api.txt"
