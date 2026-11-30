@@ -47,3 +47,10 @@ Pairing data must remain local and out of Git/logs. SentinelX executes as the Wi
 - Coding smoke PASS: actual model returned correct Python add(a,b) function in 2.64 s; 43 generated tokens, console 20.9 tokens/s.
 - API tool call PASS: model emitted one sentinel_hosts_list function call with arguments {}, finish_reason tool_calls. External Dell harness supplied synthetic result containing unpredictable marker mock-ps4-9b5f3656. Model returned exact marker without further calls; API_TOOL_RESULT_PASS. Console log corroborates one tool call and subsequent normal stop.
 - This was an API round-trip driven by Dell with a synthetic tool, not the native autonomous MCP diagnostic. No live Sentinel_BS call, credentials or server changes. Native /mcp-test marker absent in current log. Next: submit /mcp-test as console chat text and verify diagnostic PASS with exactly one call; then plan scoped, authenticated live integration. Do not mark full MCP integration DONE.
+
+### Native on-console MCP diagnostic acceptance (2026-11-30)
+
+- Owner submitted /mcp-test in PSAI00003; screen showed MCP diagnostic PASS (local mock, no network) and mock-ps4.
+- Independent FTP log /data/ps4ai_log_mcp_test.txt confirms at 416.300 s user input (9 bytes), 421.074 s exactly one tool call, 425.831 s normal stop with zero further calls, 425.848 s mcp diagnostic PASS; tool calls=1. Total diagnostic about 9.55 s.
+- Native model -> tool dispatch -> synthetic result -> final answer PASS on physical PS4, without Dell executing the tool. This supersedes the pending native diagnostic status above.
+- Still unverified: physical TLS handshake, authenticated MCP transport and real server-side read-only authorization. No live Sentinel_BS connection yet; do not reuse broad credentials. Next gate: inspect actual server auth and protocol, then test scoped identity and restricted endpoint before granting any access.
