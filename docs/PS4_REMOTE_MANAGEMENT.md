@@ -39,3 +39,11 @@ Pairing data must remain local and out of Git/logs. SentinelX executes as the Wi
 - HDD install initially failed with CE-38603-0 (Cannot download). Owner retried after instructions to cancel/delete the conflicting failed download and reported successful installation. Exact internal BGFT cause not independently verified.
 - Independent FTP /user/app listing confirms PSAI00001, RPIN00001 and newly installed PSAI00003 on 2026-11-30. Installation PASS; original title preserved.
 - Owner launched diagnostic and reports model loading. Inference/tool test pending. Next: wait for readiness, run /mcp-test on console, verify exactly one mock tool invocation and mock-ps4 response in the diagnostic log. No production MCP connection or credentials.
+
+### Physical PS4 model and API tool-call acceptance
+
+- Diagnostic PSAI00003 boots on firmware 10.01, non-Pro PS4. GPU self-test OK; QwopusFlash external weights confirmed by diagnostic log; language model ready at 79.316 s, context 16384. Voice/ASR unavailable; system RAM free about 40 MiB. MTP file path logged but acceleration not independently verified.
+- LAN API enabled at 192.168.1.120:8080. GET /health returned ok, idle; GET /v1/models returned Qwen3.5-9B (API alias) with context_length 16384.
+- Coding smoke PASS: actual model returned correct Python add(a,b) function in 2.64 s; 43 generated tokens, console 20.9 tokens/s.
+- API tool call PASS: model emitted one sentinel_hosts_list function call with arguments {}, finish_reason tool_calls. External Dell harness supplied synthetic result containing unpredictable marker mock-ps4-9b5f3656. Model returned exact marker without further calls; API_TOOL_RESULT_PASS. Console log corroborates one tool call and subsequent normal stop.
+- This was an API round-trip driven by Dell with a synthetic tool, not the native autonomous MCP diagnostic. No live Sentinel_BS call, credentials or server changes. Native /mcp-test marker absent in current log. Next: submit /mcp-test as console chat text and verify diagnostic PASS with exactly one call; then plan scoped, authenticated live integration. Do not mark full MCP integration DONE.
