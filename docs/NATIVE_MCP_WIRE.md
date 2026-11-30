@@ -195,3 +195,9 @@ MCP service, owner pairing and authenticated tool loop remain unverified.
 - Source/build commit 34bd9040de419068270ae86a303e08e987fc4070. FTP upload completed with 226. Independent FTP read-back SHA-256 d2716b45378cbcb24fc4f768dcc6d8916ba98bd913d8727c144a2e5c8c42f76a matches the verified 41156608-byte local package.
 - Exact PS4 path: /data/pkg/BlackServ-Coder-TLS-Test-34bd904.pkg. PSAI00001 and PSAI00003 were present; PSAI00004 was absent immediately before staging.
 - BLOCKED on physical console UI: install only this new package via GoldHEN Package Installer HDD, close the old app, launch BlackServ Coder TLS Test, wait for model readiness and submit /mcp-tls-test. Read /data/ps4ai_log_mcp_tls.txt via FTP. Do not mark hardware TLS PASS before all five cases and cleanup PASS; no credentials or production changes. If a certificate or runtime error occurs, preserve and diagnose the log before retrying. Then /mcp-test regression on the new title.
+
+### Physical TLS app installation acceptance
+
+- Owner installed and launched PSAI00004. Independent FTP /user/app confirms PSAI00001, PSAI00003, PSAI00004 and RPIN00001 present; separate installation PASS.
+- Fresh /data/ps4ai_log_mcp_tls.txt confirms firmware 10.01, non-Pro PS4, external QwopusFlash q4s path and GPU self-test OK at 2.018 s. Model readiness and TLS results not yet verified at this checkpoint.
+- Sentinel_BS connector read-only hosts_list returned 7/7 online. This verifies the existing ChatGPT connector, not connectivity from PS4.
