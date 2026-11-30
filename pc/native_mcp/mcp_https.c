@@ -177,3 +177,28 @@ int mcp_https_probe(const McpHttps* cfg, McpHttpsTrace* trace) {
     return post_impl((void*)cfg, body, sizeof(body)-1, response,
                      sizeof(response), &n, &status, trace);
 }
+
+/* PS4 firmware 10.01 returns native SSL errors as well as the generic HTTPS
+ * certificate error represented in the host mock. Require both a matching
+ * error and matching certificate detail, with no HTTP response.
+ * Native error mapping: https://www.psdevwiki.com/ps4/CE */
+int mcp_https_probe_pass(const McpHttpsTrace* t, unsigned int expected_detail, int auth_gate) {
+    if (!t || !t->send_attempted) return 0;
+    if (expected_detail) {
+        uint32_t specific;
+        switch (expected_detail) {
+            case 0x04u: specific = 0x8095F00Bu; break;
+            case 0x08u: specific = 0x8095F00Du; break;
+            case 0x20u: specific = 0x8095F00Cu; break;
+            default: return 0;
+        }
+        const uint32_t send = (uint32_t)t->send_rc, ssl = (uint32_t)t->ssl_error;
+        const int native = send == specific && ssl == 0x8095F00Au;
+        const int generic = (ssl == 0x80435060u || send == 0x80435060u);
+        return t->send_rc < 0 && !t->http_status && t->ssl_query_rc >= 0 &&
+               (t->ssl_detail & expected_detail) != 0 && (native || generic);
+    }
+    if (t->send_rc < 0) return 0;
+    if (auth_gate) return t->http_status == 401 || t->http_status == 403 || t->http_status == 302;
+    return t->http_status >= 100 && t->http_status <= 599;
+}

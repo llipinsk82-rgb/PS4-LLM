@@ -84,5 +84,31 @@ int main(void){
     assert(!strcmp(tr.stage,"tls_flags")&&(uint32_t)tr.stage_rc==0x8043506bu);
     reset();probe_mode=1;redirect_stuck=1;assert(mcp_https_probe(&cfg,&tr));
     assert(!strcmp(tr.stage,"redirect_verify")&&tr.stage_rc==-1&&!sends&&deletes==1);
+    /* Exact traces captured on the physical PS4 with FW 10.01. */
+    const struct { uint32_t code, detail; } observed[]={
+        {0x8095F00Bu,0x04u},{0x8095F00Du,0x08u},{0x8095F00Cu,0x20u}
+    };
+    McpHttpsTrace positive={.send_attempted=1,.send_rc=0,.http_status=404};
+    assert(mcp_https_probe_pass(&positive,0,0));
+    assert(!mcp_https_probe_pass(&positive,0,1));
+    positive.http_status=401;
+    assert(mcp_https_probe_pass(&positive,0,1));
+    positive.http_status=200;
+    assert(!mcp_https_probe_pass(&positive,0,1));
+    for(size_t i=0;i<sizeof(observed)/sizeof(observed[0]);i++){
+        uint32_t detail=observed[i].detail;
+        McpHttpsTrace t={.send_attempted=1,.send_rc=(int32_t)observed[i].code,
+                         .ssl_query_rc=0,.ssl_error=(int32_t)0x8095F00Au,.ssl_detail=detail};
+        assert(mcp_https_probe_pass(&t,detail,0));
+        assert(!mcp_https_probe_pass(&t,detail==4?8:4,0));
+        t.http_status=200;assert(!mcp_https_probe_pass(&t,detail,0));t.http_status=0;
+        t.ssl_query_rc=-1;assert(!mcp_https_probe_pass(&t,detail,0));t.ssl_query_rc=0;
+        t.ssl_error=0;assert(!mcp_https_probe_pass(&t,detail,0));t.ssl_error=(int32_t)0x8095F00Au;
+        t.send_rc=(int32_t)0x80431068u;assert(!mcp_https_probe_pass(&t,detail,0));
+        t.send_rc=(int32_t)0x80431075u;t.ssl_error=(int32_t)0x80435060u;
+        assert(mcp_https_probe_pass(&t,detail,0));
+        t.send_attempted=0;assert(!mcp_https_probe_pass(&t,detail,0));
+    }
+    puts("Physical TLS trace classification: 5/5 PASS; negative controls PASS");
     puts("MCP HTTPS policy and cleanup: PASS (mock SceHttp only)");return 0;
 }

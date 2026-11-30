@@ -114,17 +114,7 @@ static void mcp_console_tls_test(void) {
         McpHttps cfg={http,cases[i].host,NULL};
         McpHttpsTrace t;
         int ret=mcp_https_probe(&cfg,&t);
-        int ok=0;
-        if(cases[i].expected_detail){
-            ok=t.send_attempted && t.send_rc<0 && !t.http_status &&
-                ((unsigned)t.ssl_error==0x80435060u || (unsigned)t.send_rc==0x80435060u) &&
-                t.ssl_query_rc>=0 && (t.ssl_detail&cases[i].expected_detail)!=0;
-        }else if(cases[i].auth_gate){
-            ok=t.send_attempted && t.send_rc>=0 &&
-                (t.http_status==401||t.http_status==403||t.http_status==302);
-        }else{
-            ok=t.send_attempted && t.send_rc>=0 && t.http_status>=100 && t.http_status<=599;
-        }
+        int ok=mcp_https_probe_pass(&t,cases[i].expected_detail,cases[i].auth_gate);
         passes+=ok;
         say("mcp tls %s %s; rc=%d stage=%s stage_rc=0x%08X send=%d/0x%08X http=%d ssl_query=%d ssl_error=0x%08X detail=0x%08X",
             cases[i].host,ok?"PASS":"FAIL/UNVERIFIED",ret,t.stage?t.stage:"unknown",(unsigned)t.stage_rc,t.send_attempted,(unsigned)t.send_rc,

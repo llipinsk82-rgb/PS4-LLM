@@ -18,6 +18,8 @@ typedef struct {
     unsigned int ssl_detail;
 } McpHttpsTrace;
 int mcp_https_probe(const McpHttps* cfg, McpHttpsTrace* trace);
+/* Classify a credential-free probe, never authorize a real request. */
+int mcp_https_probe_pass(const McpHttpsTrace* trace, unsigned int expected_detail, int auth_gate);
 int mcp_https_config_valid(const McpHttps* cfg);
 int mcp_https_post(void* opaque, const char* request, size_t request_len,
                    char* response, size_t response_capacity,
