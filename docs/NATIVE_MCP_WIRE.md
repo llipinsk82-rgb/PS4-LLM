@@ -189,3 +189,9 @@ MCP service, owner pairing and authenticated tool loop remain unverified.
 - TLS artifact build/mcp_tls_probe/IV0000-PSAI00004_00-PS4LOCALAICHAT04.pkg: 41156608 bytes; SHA-256 d2716b45378cbcb24fc4f768dcc6d8916ba98bd913d8727c144a2e5c8c42f76a.
 - Physical PS4 FTP inventory confirms PSAI00001 and PSAI00003 preserved, PSAI00004 absent before staging. Next: stage by verified FTP, install only the new TLS test package from HDD, launch, wait for QwopusFlash readiness, run /mcp-tls-test and inspect /data/ps4ai_log_mcp_tls.txt. Run /mcp-test again to verify local tool loop in the new build.
 - Sentinel_BS source review: public_auth.py c2ded1551d9429a2144c767be53cbf994ec28fbb verifies proxy JWT but does not establish PS4-specific tool/host authorization; mcp_server.py 6b99d1125120a59a7db02c7416228d6969249e71 exposes all ten tools. Do not use broad credentials or alter live auth. Physical TLS acceptance and separately scoped server identity/tool authorization are prerequisites for authenticated live MCP.
+
+### TLS package staged on physical PS4
+
+- Source/build commit 34bd9040de419068270ae86a303e08e987fc4070. FTP upload completed with 226. Independent FTP read-back SHA-256 d2716b45378cbcb24fc4f768dcc6d8916ba98bd913d8727c144a2e5c8c42f76a matches the verified 41156608-byte local package.
+- Exact PS4 path: /data/pkg/BlackServ-Coder-TLS-Test-34bd904.pkg. PSAI00001 and PSAI00003 were present; PSAI00004 was absent immediately before staging.
+- BLOCKED on physical console UI: install only this new package via GoldHEN Package Installer HDD, close the old app, launch BlackServ Coder TLS Test, wait for model readiness and submit /mcp-tls-test. Read /data/ps4ai_log_mcp_tls.txt via FTP. Do not mark hardware TLS PASS before all five cases and cleanup PASS; no credentials or production changes. If a certificate or runtime error occurs, preserve and diagnose the log before retrying. Then /mcp-test regression on the new title.
