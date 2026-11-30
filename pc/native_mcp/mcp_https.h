@@ -8,6 +8,8 @@ typedef struct {
 } McpHttps;
 /* Credential-free diagnostic trace; no response bodies or secrets. */
 typedef struct {
+    const char* stage;  /* fixed diagnostic label, not remote input */
+    int stage_rc;
     int send_attempted;
     int send_rc;
     int http_status;

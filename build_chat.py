@@ -24,10 +24,10 @@ if TLS_PROBE and "--mcp-experimental" in sys.argv:
     sys.exit("Choose exactly one experimental target.")
 if MCP_EXPERIMENTAL and any(x in sys.argv for x in ("--4b", "--full", "--upload")):
     sys.exit("Experimental MCP build is 9B, external weights, local package only.")
-OUT = ROOT / "build" / ("mcp_tls_probe" if TLS_PROBE else "mcp_experimental" if MCP_EXPERIMENTAL else "chat")
+OUT = ROOT / "build" / ("mcp_tls_trace" if TLS_PROBE else "mcp_experimental" if MCP_EXPERIMENTAL else "chat")
 PKGDIR = OUT / "pkg"
 if TLS_PROBE:
-    TITLE, VERSION, TITLE_ID, SUFFIX = "BlackServ Coder TLS Test", "1.20", "PSAI00004", "04"
+    TITLE, VERSION, TITLE_ID, SUFFIX = "BlackServ Coder TLS Trace", "1.20", "PSAI00005", "05"
     REMOTE = None
 elif MCP_EXPERIMENTAL:
     TITLE, VERSION, TITLE_ID, SUFFIX = "BlackServ Coder MCP Test", "1.20", "PSAI00003", "03"

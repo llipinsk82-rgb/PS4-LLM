@@ -77,39 +77,47 @@ static int post_impl(void* opaque, const char* body, size_t len,
     const McpHttps* cfg = opaque;
     if (!out_len || !status) return -1;
     *out_len = 0; *status = 0;
+    if (trace) trace->stage = "validate";
     if (!mcp_https_config_valid(cfg) || !body || !len ||
         len > MCP_WIRE_MAX_ARGUMENTS + 1024u || !response || !cap ||
         cap > MCP_WIRE_MAX_RX) return -1;
     struct timespec start;
+    if (trace) trace->stage = "clock_start";
     if (clock_gettime(CLOCK_MONOTONIC, &start)) return -1;
     int tmpl = -1, conn = -1, req = -1, rc = -1, redirect = -1;
     int32_t code = 0;
     char auth[4104];
     size_t n = 0;
-    tmpl = sceHttpCreateTemplate(cfg->http_id, "BlackServCoder/0.1", ORBIS_HTTP_VERSION_1_1, 0);
-    if (tmpl < 0) goto done;
-    if (sceHttpsEnableOption(tmpl, TLS_REQUIRED) < 0 ||
-        sceHttpSetAutoRedirect(tmpl, 0) < 0 ||
-        sceHttpGetAutoRedirect(tmpl, &redirect) < 0 || redirect != 0 ||
-        sceHttpSetResolveRetry(tmpl, 0) < 0 ||
-        sceHttpSetResolveTimeOut(tmpl, IO_TIMEOUT_US) < 0 ||
-        sceHttpSetConnectTimeOut(tmpl, IO_TIMEOUT_US) < 0 ||
-        sceHttpSetSendTimeOut(tmpl, IO_TIMEOUT_US) < 0 ||
-        sceHttpSetRecvTimeOut(tmpl, IO_TIMEOUT_US) < 0) goto done;
-    conn = sceHttpCreateConnection(tmpl, cfg->host, "https", 443, 0);
-    if (conn < 0 || !within(&start)) goto done;
-    req = sceHttpCreateRequest(conn, ORBIS_METHOD_POST, "/mcp", len);
-    if (req < 0) goto done;
-    if (sceHttpAddRequestHeader(req, "Content-Type", "application/json", 0) < 0 ||
-        sceHttpAddRequestHeader(req, "Accept", "application/json, text/event-stream", 0) < 0 ||
-        sceHttpAddRequestHeader(req, "MCP-Protocol-Version", MCP_WIRE_PROTOCOL, 0) < 0) goto done;
+    /* Trace every pre-send operation and retain the real SDK error. */
+#define CHECK_STAGE(label, expr) do { \
+    int step_rc = (expr); \
+    if (trace) { trace->stage = (label); trace->stage_rc = step_rc; } \
+    if (step_rc < 0) goto done; \
+} while (0)
+    CHECK_STAGE("create_template", tmpl = sceHttpCreateTemplate(cfg->http_id, "BlackServCoder/0.1", ORBIS_HTTP_VERSION_1_1, 0));
+    CHECK_STAGE("tls_flags", sceHttpsEnableOption(tmpl, TLS_REQUIRED));
+    CHECK_STAGE("redirect_disable", sceHttpSetAutoRedirect(tmpl, 0));
+    CHECK_STAGE("redirect_readback", sceHttpGetAutoRedirect(tmpl, &redirect));
+    CHECK_STAGE("redirect_verify", redirect == 0 ? 0 : -1);
+    CHECK_STAGE("resolve_retry", sceHttpSetResolveRetry(tmpl, 0));
+    CHECK_STAGE("resolve_timeout", sceHttpSetResolveTimeOut(tmpl, IO_TIMEOUT_US));
+    CHECK_STAGE("connect_timeout", sceHttpSetConnectTimeOut(tmpl, IO_TIMEOUT_US));
+    CHECK_STAGE("send_timeout", sceHttpSetSendTimeOut(tmpl, IO_TIMEOUT_US));
+    CHECK_STAGE("recv_timeout", sceHttpSetRecvTimeOut(tmpl, IO_TIMEOUT_US));
+    CHECK_STAGE("create_connection", conn = sceHttpCreateConnection(tmpl, cfg->host, "https", 443, 0));
+    CHECK_STAGE("deadline_connection", within(&start) ? 0 : -1);
+    CHECK_STAGE("create_request", req = sceHttpCreateRequest(conn, ORBIS_METHOD_POST, "/mcp", len));
+    CHECK_STAGE("header_content_type", sceHttpAddRequestHeader(req, "Content-Type", "application/json", 0));
+    CHECK_STAGE("header_accept", sceHttpAddRequestHeader(req, "Accept", "application/json, text/event-stream", 0));
+    CHECK_STAGE("header_protocol", sceHttpAddRequestHeader(req, "MCP-Protocol-Version", MCP_WIRE_PROTOCOL, 0));
     if (cfg->bearer) {
         int k = snprintf(auth, sizeof(auth), "Bearer %s", cfg->bearer);
         if (k < 0 || (size_t)k >= sizeof(auth) ||
             sceHttpAddRequestHeader(req, "Authorization", auth, 0) < 0) goto done;
     }
-    if (!within(&start)) goto done;
+    CHECK_STAGE("deadline_send", within(&start) ? 0 : -1);
     int32_t send_rc = sceHttpSendRequest(req, body, len);
+    if (trace) { trace->stage = "send_request"; trace->stage_rc = send_rc; }
     if (trace) {
         trace->send_attempted = 1;
         trace->send_rc = send_rc;
@@ -121,9 +129,11 @@ static int post_impl(void* opaque, const char* body, size_t len,
             trace->ssl_detail = detail;
         }
     }
-    if (send_rc < 0 || sceHttpGetStatusCode(req, &code) < 0 ||
-        !within(&start)) goto done;
+    if (send_rc < 0) goto done;
+    CHECK_STAGE("status_code", sceHttpGetStatusCode(req, &code));
+    CHECK_STAGE("deadline_status", within(&start) ? 0 : -1);
     if (trace) trace->http_status = code;
+#undef CHECK_STAGE
     /* No redirects, auth challenges, or other statuses are followed. */
     if (code != 200 && code != 202) goto done;
     for (;;) {
@@ -154,6 +164,8 @@ int mcp_https_probe(const McpHttps* cfg, McpHttpsTrace* trace) {
     if (!trace) return -1;
     memset(trace, 0, sizeof(*trace));
     trace->ssl_query_rc = -1;
+    trace->stage = "probe_validate";
+    trace->stage_rc = -1;
     if (!cfg || cfg->bearer) return -1;
     /* Read-only ping, no authentication, no model data. */
     static const char body[] = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";

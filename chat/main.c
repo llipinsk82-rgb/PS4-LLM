@@ -42,7 +42,7 @@
 #define MAX_REPLY 3000
 // One log per app (so that opening the other app does not lose this one's log), and the one before it
 #if defined(GARLIC_MCP_TLS_PROBE)
-#define LOG_NAME "/data/ps4ai_log_mcp_tls"
+#define LOG_NAME "/data/ps4ai_log_mcp_tls_trace"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
 #define LOG_NAME "/data/ps4ai_log_mcp_test"
 #elif defined(GARLIC_4B)
@@ -54,8 +54,8 @@
 #define LOG_PREV LOG_NAME "_prev.txt"
 #define VOICE_FILE "/data/voz.wav"   // used instead of the microphone when there is none (testing)
 #if defined(GARLIC_MCP_TLS_PROBE)
-#define KEYS_FILE "/data/garlic_mcp_tls_keys.txt"
-#define KEYS_DONE_FILE "/data/garlic_mcp_tls_keys.done.txt"
+#define KEYS_FILE "/data/garlic_mcp_tls_trace_keys.txt"
+#define KEYS_DONE_FILE "/data/garlic_mcp_tls_trace_keys.done.txt"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
 #define KEYS_FILE "/data/garlic_mcp_keys.txt"
 #define KEYS_DONE_FILE "/data/garlic_mcp_keys.done.txt"
@@ -1814,7 +1814,7 @@ static void boot_report(void) {
 // the speed and Circle stops the reply, as in the chat; with the stick pushed (scrolling) L3 does nothing.
 
 #if defined(GARLIC_MCP_TLS_PROBE)
-#define API_FILE "/data/garlic_mcp_tls_api.txt"
+#define API_FILE "/data/garlic_mcp_tls_trace_api.txt"
 #elif defined(GARLIC_MCP_EXPERIMENTAL)
 #define API_FILE "/data/garlic_mcp_api.txt"
 #else

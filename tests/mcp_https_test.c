@@ -16,7 +16,7 @@ int32_t sceHttpCreateTemplate(int32_t id,const char* ua,int32_t version,int32_t 
     assert(id==1 && ua && version==2 && !proxy);return 10;
 }
 int32_t sceHttpsEnableOption(int32_t id,uint32_t flags) {
-    assert(id==10 && flags==0xbdu);return tls_fail?-1:0;
+    assert(id==10 && flags==0xbdu);return tls_fail?(int32_t)0x8043506bu:0;
 }
 int32_t sceHttpSetAutoRedirect(int32_t id,int32_t enable){assert(id==10&&!enable);return 0;}
 int32_t sceHttpGetAutoRedirect(int32_t id,int32_t* enable){assert(id==10);*enable=redirect_stuck;return 0;}
@@ -81,5 +81,8 @@ int main(void){
            (uint32_t)tr.ssl_error==0x80435060u&&tr.ssl_detail==4&&!auth_seen&&deletes==3);
     reset();probe_mode=1;tls_fail=1;assert(mcp_https_probe(&cfg,&tr));
     assert(!tr.send_attempted&&!tr.http_status&&tr.ssl_query_rc==-1&&!sends&&deletes==1);
+    assert(!strcmp(tr.stage,"tls_flags")&&(uint32_t)tr.stage_rc==0x8043506bu);
+    reset();probe_mode=1;redirect_stuck=1;assert(mcp_https_probe(&cfg,&tr));
+    assert(!strcmp(tr.stage,"redirect_verify")&&tr.stage_rc==-1&&!sends&&deletes==1);
     puts("MCP HTTPS policy and cleanup: PASS (mock SceHttp only)");return 0;
 }

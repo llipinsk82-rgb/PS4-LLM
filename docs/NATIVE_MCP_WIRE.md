@@ -202,3 +202,10 @@ MCP service, owner pairing and authenticated tool loop remain unverified.
 - Fresh /data/ps4ai_log_mcp_tls.txt confirms firmware 10.01, non-Pro PS4, external QwopusFlash q4s path and GPU self-test OK at 2.018 s. Model readiness and TLS results not yet verified at this checkpoint.
 - Sentinel_BS connector read-only hosts_list returned 7/7 online. This verifies the existing ChatGPT connector, not connectivity from PS4.
 - Follow-up live FTP log confirms language model ready at 79.027 s, context 16384, GPU 4119/4512 MiB before voice setup. MODEL BOOT PASS. Voice/ASR unavailable; approximately 40 MiB system RAM free after startup. API off. TLS test requires explicit /mcp-tls-test in console UI; no TLS PASS claimed.
+
+### Physical TLS failure and targeted stage tracing
+
+- PSAI00004 native /mcp-tls-test at 135.613 s: all five cases failed in about 78 ms total, each send=0, HTTP=0, ssl_query=-1; cleanup=1. Init of network/SSL/HTTP pools succeeded (all cases reached). Failure is before send, not proof of a certificate or remote-auth failure. The previous trace failed to identify the exact configuration function.
+- No speculative relaxation of TLS, certificate checks, retry or redirect settings. Added first-failing stage name and exact SDK return code to probe trace, with fail-closed behavior preserved. Host mock tests assert correct stage/error for TLS flag failure and redirect verification failure; HTTPS tests and wire 30/30, client 22/22, agent 5/5, API 329/329 regression PASS. OpenOrbis/Zig build PASS.
+- New separate diagnostic title PSAI00005 BlackServ Coder TLS Trace, separate log/key/API-toggle paths. Build artifact build/mcp_tls_trace/IV0000-PSAI00005_00-PS4LOCALAICHAT05.pkg 41156608 bytes SHA-256 3795a032ec55ff24cd9ef9f28cb234c1adf5defaf8fbbdefa100b620370a018c. Preserve all existing titles and previous packages.
+- Next: FTP-stage and verify this artifact; install only PSAI00005, launch, then run /mcp-tls-test. Read /data/ps4ai_log_mcp_tls_trace.txt. Root cause and real TLS remain UNVERIFIED until hardware returns stage/SDK error. Do not give PS4 production credentials.

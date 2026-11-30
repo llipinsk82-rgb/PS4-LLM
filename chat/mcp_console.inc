@@ -126,8 +126,8 @@ static void mcp_console_tls_test(void) {
             ok=t.send_attempted && t.send_rc>=0 && t.http_status>=100 && t.http_status<=599;
         }
         passes+=ok;
-        say("mcp tls %s %s; rc=%d send=%d/0x%08X http=%d ssl_query=%d ssl_error=0x%08X detail=0x%08X",
-            cases[i].host,ok?"PASS":"FAIL/UNVERIFIED",ret,t.send_attempted,(unsigned)t.send_rc,
+        say("mcp tls %s %s; rc=%d stage=%s stage_rc=0x%08X send=%d/0x%08X http=%d ssl_query=%d ssl_error=0x%08X detail=0x%08X",
+            cases[i].host,ok?"PASS":"FAIL/UNVERIFIED",ret,t.stage?t.stage:"unknown",(unsigned)t.stage_rc,t.send_attempted,(unsigned)t.send_rc,
             t.http_status,t.ssl_query_rc,(unsigned)t.ssl_error,t.ssl_detail);
     }
 done:
