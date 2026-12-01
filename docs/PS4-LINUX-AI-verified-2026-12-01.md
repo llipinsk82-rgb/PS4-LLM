@@ -65,3 +65,15 @@ For Qwen3.5 non-thinking responses set `"chat_template_kwargs":{"enable_thinking
 - Qwen3.5 4B Polish arithmetic, *non-thinking*: **FAIL** on one trial (returned `4800` where the correct answer was `3900`). A thinking-enabled retry internally reached the right arithmetic but exceeded `max_tokens:480` without producing a user-visible final answer (`finish_reason:length`); mark final-answer test **FAIL / truncated**, not PASS.
 - Qwen3.5 4B works best in the verified small code and tool-calling examples, but is **not validated as a reliable autonomous agent**. Speed is approx. 4.85 token/s, so long reasoning is costly on this PS4.
 - DELL: `D:\PS4_Linux_BaikalB1\backup_20261201_stage\Qwen3.5-4B-Q4_K_M.gguf` was copied and independently SHA256-verified against the PS4 original. `ps4-mesa` (206 MiB) and `system-config/{environment,00-ps4-mesa.conf,20-ps4-gpu.conf}` were also copied. The full current OS/rootfs and end-to-end restore have **not** been verified.
+
+### Further validation and staged backup inventory
+
+- Second non-thinking Polish CPU arithmetic trial with step-by-step output also **FAIL**: returned `2100` instead of `3900`.
+- Transient Qwen3.5 4B local test service stopped after tests to release shared RAM. Default 3B API remained on port 8080 and returned `{"status":"ok"}` afterward.
+- DELL staging directory: `D:\PS4_Linux_BaikalB1\backup_20261201_stage`:
+  - Complete copied `llama.cpp` directory with Git HEAD `e5cd6e34ba1070a3e39c49d2388d7f188ef4fe35` verified on the DELL.
+  - Standalone `Qwen3.5-4B-Q4_K_M.gguf` and duplicate `llama.cpp/models/Qwen3.5-4B-Q4_K_M.gguf`, **both copies SHA256 MATCH** source.
+  - Copied `ps4-mesa`; sample shared library `libvulkan_radeon.so` SHA256 `932f5d02f04542204984fcc77f37bd0f622577ec6b53f85b2fd7d58a0dbf5fa5` matches source.
+  - Copied `/etc/environment`, `/etc/ld.so.conf.d/00-ps4-mesa.conf`, and `/etc/X11/xorg.conf.d/20-ps4-gpu.conf`.
+  - **Not a complete bootable OS/rootfs backup.** No cold-start or HDD migration restore test.
+- Current PS4 root filesystem: `16G` size, `14G` used, `1.8G` free (89%). No additional large GGUF downloads without expanding storage or preserving/deleting data safely.
