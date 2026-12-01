@@ -58,3 +58,10 @@ For Qwen3.5 non-thinking responses set `"chat_template_kwargs":{"enable_thinking
 - Existing 3B UI on `192.168.1.122:8080` should not be assumed to have switched to 4B. Avoid stopping active server without a tested rollback.
 - Cold-boot Linux/GoldHEN payload reliability and complete hardware stability still unverified.
 - Disk free after adding 4B model: approximately `1.8 GiB` (89% used), so do not download further large models to the 16 GiB Linux image.
+
+## Additional validated tests and backup status (late 2026-12-01)
+
+- Qwen3.5 4B structured OpenAI `tool_calls`: **PASS** with `--jinja`, including correct function name and arguments. A subsequent simulated tool-result round trip returned exactly `MOCK: 58.2 C` (**PASS**). This was explicitly a mock, **not a temperature reading**.
+- Qwen3.5 4B Polish arithmetic, *non-thinking*: **FAIL** on one trial (returned `4800` where the correct answer was `3900`). A thinking-enabled retry internally reached the right arithmetic but exceeded `max_tokens:480` without producing a user-visible final answer (`finish_reason:length`); mark final-answer test **FAIL / truncated**, not PASS.
+- Qwen3.5 4B works best in the verified small code and tool-calling examples, but is **not validated as a reliable autonomous agent**. Speed is approx. 4.85 token/s, so long reasoning is costly on this PS4.
+- DELL: `D:\PS4_Linux_BaikalB1\backup_20261201_stage\Qwen3.5-4B-Q4_K_M.gguf` was copied and independently SHA256-verified against the PS4 original. `ps4-mesa` (206 MiB) and `system-config/{environment,00-ps4-mesa.conf,20-ps4-gpu.conf}` were also copied. The full current OS/rootfs and end-to-end restore have **not** been verified.
